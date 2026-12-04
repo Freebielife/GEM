@@ -10,6 +10,14 @@
   },
   "pools": [
     {
+      "address": "EQDSvEhM2LBMP2_ewLkVgFowolZ2J-gKfet8Q5PLHq0GHj9X",
+      "dex": "stonfi",
+      "quote": "USDT",
+      "quote_master": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+      "quote_decimals": 6,
+      "evidence": "https://tonapi.io/v2/accounts/EQDSvEhM2LBMP2_ewLkVgFowolZ2J-gKfet8Q5PLHq0GHj9X/events?limit=100"
+    },
+    {
       "address": "EQATwtlGQ05fjO7CRsn8FLc_fZ1MI-wahnLU_fk3ZFXgi3ua",
       "dex": "stonfi",
       "quote": "TON",
@@ -22,7 +30,7 @@
       "evidence": "https://tonapi.io/v2/accounts/EQAoEOlqgHx0S-JHKeNDrNDg7_7YnbChQXpc54afNCTYl9Dg/events?limit=100"
     }
   ],
-  "primary_pool": "EQATwtlGQ05fjO7CRsn8FLc_fZ1MI-wahnLU_fk3ZFXgi3ua",
+  "primary_pool": "EQDSvEhM2LBMP2_ewLkVgFowolZ2J-gKfet8Q5PLHq0GHj9X",
   "links": {
     "telegram": "https://t.me/GemOfTonRu"
   },
@@ -37,7 +45,7 @@
       "https://tonapi.io/v2/jettons/EQB8O0JJ-hqeDAqDC1OG6zPYBfpV-QzwPed0kpcbILXsmAxG",
       "https://api.geckoterminal.com/api/v2/networks/ton/tokens/EQB8O0JJ-hqeDAqDC1OG6zPYBfpV-QzwPed0kpcbILXsmAxG/pools?page=1"
     ],
-    "primaryPoolPolicy": "largest indexed USD liquidity among swap-verified supported TON pools"
+    "primaryPoolPolicy": "largest indexed USD liquidity among verified TON/USDT quote pools; GEM/USDT confirmed on 2026-12-04"
   },
   "logo_file": "web/project-logo.webp",
   "logo_origin": "user_attachment",
@@ -79,12 +87,15 @@
     "holders_expanded": 20
   },
   "methodology": {
-    "valuation": "last observed swap in primary_pool times CURRENT total supply; not circulating market cap",
-    "primary_pool": "EQATwtlGQ05fjO7CRsn8FLc_fZ1MI-wahnLU_fk3ZFXgi3ua",
-    "sellers": "sum of successful supported native TON swap sales; service roles excluded",
+    "valuation": "FDV: last observed primary GEM/USDT swap times CURRENT total supply; USDT approximates USD; circulating supply unverified",
+    "primary_pool": "EQDSvEhM2LBMP2_ewLkVgFowolZ2J-gKfet8Q5PLHq0GHj9X",
+    "primary_quote": "USDT",
+    "circulating_supply_status": "unverified",
+    "concentrated_holder": "0:76df2221ed464296f437a2078537837edea3bb9e595004df5980a70a534693a2",
+    "sellers": "sum of successful supported TON and USDT swap sales; service roles excluded",
     "holders": "balances excluding known services and identified contracts; unclassified accounts may remain until verified",
     "burns": "accepted burn notifications and zero-address transfers shown as distinct evidence",
-    "usd": "historical TON/USD rate from CoinGecko",
+    "usd": "USDT quote approximates USD; TON equivalent uses historical TON/USD rate from CoinGecko",
     "history": "incremental confirmed swaps; missing intervals remain partial"
   },
   "branding": {

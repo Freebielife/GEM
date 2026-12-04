@@ -1,12 +1,15 @@
 """Successful direct TON/GEM swaps from tracked pool events."""
 import re
 import time
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from assets import MASTER_RAW, fetch, raw_address, token_amount, native_amount
 
-PRIMARY = 'EQATwtlGQ05fjO7CRsn8FLc_fZ1MI-wahnLU_fk3ZFXgi3ua'
-POOLS = {'EQATwtlGQ05fjO7CRsn8FLc_fZ1MI-wahnLU_fk3ZFXgi3ua': ('stonfi', 'STON.fi'), 'EQAoEOlqgHx0S-JHKeNDrNDg7_7YnbChQXpc54afNCTYl9Dg': ('dedust', 'DeDust')}
+USDT_POOL = 'EQDSvEhM2LBMP2_ewLkVgFowolZ2J-gKfet8Q5PLHq0GHj9X'
+PRIMARY = USDT_POOL
+USDT = '0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe'
+POOLS = {'EQATwtlGQ05fjO7CRsn8FLc_fZ1MI-wahnLU_fk3ZFXgi3ua': ('stonfi', 'STON.fi'), 'EQAoEOlqgHx0S-JHKeNDrNDg7_7YnbChQXpc54afNCTYl9Dg': ('dedust', 'DeDust'), PRIMARY: ('stonfi', 'STON.fi')}
 TX_HASH = re.compile(r"[a-f0-9]{64}")
 
 
@@ -22,7 +25,15 @@ def swap_rows(event, pool):
             continue
         source = (swap.get("jetton_master_in") or {}).get("address")
         target = (swap.get("jetton_master_out") or {}).get("address")
-        if target == MASTER_RAW and source is None and swap.get("ton_in"):
+        if pool == USDT_POOL:
+            if target == MASTER_RAW and source == USDT:
+                kind, jetton, quote = 'buy', swap['amount_out'], swap['amount_in']
+            elif source == MASTER_RAW and target == USDT:
+                kind, jetton, quote = 'sell', swap['amount_in'], swap['amount_out']
+            else:
+                continue
+            gram = None
+        elif target == MASTER_RAW and source is None and swap.get("ton_in"):
             kind, jetton, gram = "buy", swap["amount_out"], swap["ton_in"]
         elif source == MASTER_RAW and target is None and swap.get("ton_out"):
             kind, jetton, gram = "sell", swap["amount_in"], swap["ton_out"]
@@ -32,11 +43,16 @@ def swap_rows(event, pool):
         tx = action["base_transactions"][0]
         if not TX_HASH.fullmatch(tx):
             raise ValueError("Invalid swap transaction hash")
-        jetton, gram = token_amount(jetton), native_amount(gram)
-        if jetton != "0" and gram != "0":
-            yield {"kind": kind, "time": int(event["timestamp"]), "tx": tx,
+        jetton = token_amount(jetton)
+        quote_amount = native_amount(gram) if gram is not None else format(Decimal(int(quote)) / 1000000, '.6f')
+        if jetton != "0" and float(quote_amount) > 0:
+            row = {"kind": kind, "time": int(event["timestamp"]), "tx": tx,
                    "lt": str(event["lt"]), "wallet": raw_address(swap["user_wallet"]["address"]),
-                   "tokenAmount": jetton, "ton": gram, "dex": label, "pool": pool}
+                   "tokenAmount": jetton, "dex": label, "pool": pool,
+                   "quote": 'TON' if gram is not None else 'USDT', 'quoteAmount': quote_amount}
+            if gram is not None:
+                row['ton'] = quote_amount
+            yield row
 
 
 def collect_pool(pool, start, end, max_pages):
@@ -69,14 +85,19 @@ def collect(previous, cutoff, now, max_pages=180):
     # Bootstrap a bounded recent window; the separate backfill extends it.
     start = max(cutoff, previous["asOf"] - 6 * 3600) if previous.get("asOf") else max(cutoff, now - 86400)
     rows = {row["tx"]: row for row in previous.get("rows", []) if cutoff <= row["time"] < start}
+    coverage = dict(previous.get('coveredPools', {}))
     for pool in POOLS:
-        fresh, _ = collect_pool(pool, start, now, max_pages)
+        # Newly configured pools need an independent recent window; never inherit old coverage.
+        legacy = previous.get('since') if pool != USDT_POOL or any(r.get('pool') == pool for r in previous.get('rows', [])) else None
+        pool_start = start if pool in coverage or legacy else max(cutoff, now - (7 if pool == USDT_POOL else 1)*86400)
+        fresh, _ = collect_pool(pool, pool_start, now, max_pages)
+        coverage[pool] = min(coverage.get(pool, legacy or pool_start), pool_start)
         for tx, row in fresh.items():
             if tx not in rows or pool == PRIMARY:
                 rows[tx] = row
-    since = max(cutoff, min(start, previous.get("since", start)))
+    since = max(cutoff, max(coverage.values()))
     return {"rows": sorted(rows.values(), key=lambda r: (r["time"], int(r["lt"]), r["tx"]), reverse=True),
-            "since": since, "asOf": now}
+            "since": since, "asOf": now, "coveredPools": coverage}
 
 
 def rates():

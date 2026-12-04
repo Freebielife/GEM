@@ -27,7 +27,8 @@ for key, kinds in (("trades", {"buy", "sell"}), ("burns", {"burn"})):
         assert re.fullmatch(r"[a-f0-9]{64}", row["tx"]) and row["tx"] not in seen
         assert re.fullmatch(r"-?\d+:[a-f0-9]{64}", row["wallet"])
         if key == "trades":
-            assert Decimal(row["ton"]) > 0
+            assert Decimal(row.get("quoteAmount", row.get("ton"))) > 0
+            assert row.get('quote', 'TON') == ('USDT' if row['pool'] == __import__('trades').PRIMARY else 'TON')
             assert row["pool"] in POOLS and row["dex"] == POOLS[row["pool"]][1]
         seen.add(row["tx"])
 if "holders" in snapshot:

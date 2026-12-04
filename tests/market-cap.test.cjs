@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {marketCapSeries}=require('../web/market-cap.js');
 const row=(time,project,ton=1)=>({pool:"EQATwtlGQ05fjO7CRsn8FLc_fZ1MI-wahnLU_fk3ZFXgi3ua",time,tokenAmount:String(project),ton:String(ton),tx:String(time),kind:'buy'});
-const snapshot=rows=>({holders:{totalSupply:'1000000'},trades:{asOf:200,since:1,rows}});
+const snapshot=rows=>({methodology:{primary_pool:"EQATwtlGQ05fjO7CRsn8FLc_fZ1MI-wahnLU_fk3ZFXgi3ua"},holders:{totalSupply:'1000000'},trades:{asOf:200,since:1,rows}});
 test('fewer tokens per TON raises valuation; baseline uses the last earlier trade',()=>{
  const d=marketCapSeries(snapshot([row(190,50),row(90,100)]),100);
  assert.equal(d.latestCap,20000);assert.equal(d.change,100);assert.equal(d.points[0].time,100);assert.equal(d.points[0].row.time,90);assert.equal(d.partial,false);
@@ -43,4 +43,11 @@ test('USD stays empty without rates and TON remains available',()=>{
  const s=snapshot([row(190,100)]);
  assert.equal(marketCapSeries(s,100,60,'USD').latestCap,null);
  assert.equal(marketCapSeries(s,100).latestCap,10000);
+});
+test('GEM/USDT amounts are not misinterpreted as TON',()=>{
+ const pool='EQDSvEhM2LBMP2_ewLkVgFowolZ2J-gKfet8Q5PLHq0GHj9X';
+ const s={methodology:{primary_pool:pool},holders:{totalSupply:'1000000'},trades:{asOf:200,since:1,rows:[{pool,time:190,tokenAmount:'10000',quote:'USDT',quoteAmount:'2',tx:'x'}]},rates:{rows:[[80,2]]}};
+ assert.equal(marketCapSeries(s,100,60,'USD').latestCap,200);
+ assert.equal(marketCapSeries(s,100,60,'TON').latestCap,100);
+ delete s.rates;assert.equal(marketCapSeries(s,100,60,'TON').latestCap,null);
 });
